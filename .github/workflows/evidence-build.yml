@@ -1,0 +1,118 @@
+# SPLURT MODULAR EDIT - Vore evidence pipeline (workflow_dispatch only).
+# Single-job mirror of setup_build_artifact.yml + run_integration_tests.yml:
+# compiles the branch with CIBUILDING (so UNIT_TESTS + real screenshot PNGs
+# land in data/screenshots_new/) and VORE_DEBUG (so clientless dummy mobs in
+# the unit-test room are allowed to participate in vore), boots runtimestation
+# on DreamDaemon, and uploads the unit-test results, screenshots and logs.
+#
+# Lives on the fork's default branch so the PR diff stays clean; the branch
+# under test is selected via the `ref` input and checked out explicitly.
+name: Vore Evidence Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch to check out (must exist in this repo)"
+        required: true
+        default: "vore-chomp-vorestation-port"
+      major:
+        description: "BYOND major version"
+        required: true
+        default: "516"
+      minor:
+        description: "BYOND minor version"
+        required: true
+        default: "1689"
+
+jobs:
+  evidence:
+    name: Vore evidence (${{ inputs.major }}.${{ inputs.minor }}; ${{ inputs.ref }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout branch under test
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Configure BYOND version
+        uses: ./.github/actions/configure_byond_version
+        with:
+          major: ${{ inputs.major }}
+          minor: ${{ inputs.minor }}
+
+      - name: Setup Bun
+        uses: ./.github/actions/setup_bun
+
+      - name: Restore or install BYOND
+        uses: ./.github/actions/restore_or_install_byond
+
+      - name: Compile (CIBUILDING + VORE_DEBUG, no -Werror)
+        run: |
+          source $HOME/BYOND/byond/bin/byondsetup
+          tools/build/build.sh --ci dm -DCIBUILDING -DVORE_DEBUG -DANSICOLORS -ITG0001 -I"loop_checks"
+
+      - name: Install rust-g
+        run: |
+          bash tools/ci/install_rust_g.sh
+
+      - name: Install dreamluau
+        run: |
+          bash tools/ci/install_dreamluau.sh
+
+      # Same ordering as run_integration_tests.yml: DB setup last so the
+      # parallel IO doesn't make it flaky.
+      - name: Setup database
+        env:
+          MYSQL_CONFIG_FILE: tools/ci/mysql_config.cnf
+        run: |
+          sudo systemctl start mysql
+          mysql --defaults-extra-file=${{ env.MYSQL_CONFIG_FILE }} -e 'CREATE DATABASE tg_ci;'
+          mysql --defaults-extra-file=${{ env.MYSQL_CONFIG_FILE }} tg_ci < SQL/tgstation_schema.sql
+          mysql --defaults-extra-file=${{ env.MYSQL_CONFIG_FILE }} -e 'CREATE DATABASE tg_ci_prefixed;'
+          mysql --defaults-extra-file=${{ env.MYSQL_CONFIG_FILE }} tg_ci_prefixed < SQL/tgstation_schema_prefixed.sql
+          echo "Successful MySQL Database Setup"
+
+      - name: Run server + unit tests
+        run: |
+          source $HOME/BYOND/byond/bin/byondsetup
+          bash tools/ci/run_server.sh runtimestation
+
+      - name: Summarize results
+        if: always()
+        run: |
+          echo "# Vore unit test results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          if [ -f data/unit_tests.json ]; then
+            TOTAL=$(jq 'length' data/unit_tests.json)
+            FAILED=$(jq '[to_entries[] | select(.value.status == 1)] | length' data/unit_tests.json)
+            echo "**$TOTAL tests, $FAILED failed.**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "## Vore tests" >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            jq -r 'to_entries[] | select(.value.name | test("[Vv]ore")) | "\(.value.name): \(if .value.status == 1 then "FAIL" else "pass" end)"' data/unit_tests.json >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            VORE_FAILS=$(jq '[to_entries[] | select(.value.status == 1 and (.value.name | test("[Vv]ore")))]' data/unit_tests.json)
+            if [ "$VORE_FAILS" != "[]" ] && [ -n "$VORE_FAILS" ]; then
+              echo "## Vore failure details" >> $GITHUB_STEP_SUMMARY
+              echo '```' >> $GITHUB_STEP_SUMMARY
+              echo "$VORE_FAILS" | jq -r '.[] | .value.message' >> $GITHUB_STEP_SUMMARY
+              echo '```' >> $GITHUB_STEP_SUMMARY
+            fi
+          else
+            echo "data/unit_tests.json missing - server likely crashed before tests ran. Check the logs artifact." >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vore-evidence-${{ inputs.ref }}
+          path: |
+            data/unit_tests.json
+            data/screenshots_new/
+            ci_test/data/logs/ci/
+          retention-days: 7
+          if-no-files-found: warn
