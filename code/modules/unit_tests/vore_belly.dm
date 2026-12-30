@@ -90,7 +90,7 @@
 	test.prey.forceMove(T)
 	TEST_ASSERT_NOTEQUAL(test.prey.loc, test.belly, "prey should be out of the belly")
 	TEST_ASSERT(!HAS_TRAIT(test.prey, TRAIT_FORCE_WHISPER), "TRAIT_FORCE_WHISPER should be removed on exit")
-	TEST_ASSERT(!HAS_TRAIT(test.prey, TRAIT_RESTRAINED, TRAIT_SOURCE_VORE), "no leftover restraint")
+	TEST_ASSERT(!HAS_TRAIT_FROM(test.prey, TRAIT_RESTRAINED, TRAIT_SOURCE_VORE), "no leftover restraint")
 	TEST_ASSERT_EQUAL(length(test.belly.contents), 0, "belly should be empty after exit")
 	TEST_ASSERT(!test.vore_component.has_prey(), "has_prey() false after exit")
 	log_test("insert + exit: whisper trait, contents count and has_prey() all tracked correctly")
@@ -198,20 +198,20 @@
 
 	test.tick_belly(11)
 
-	var/obj/item/storage/vore_egg/EGG = locate(/obj/item/storage/vore_egg) in get_turf(test.pred)
-	TEST_ASSERT_NOTNULL(EGG, "no vore_egg laid at the pred's feet")
-	TEST_ASSERT_EQUAL(EGG.occupant, test.prey, "egg occupant")
-	TEST_ASSERT_EQUAL(test.prey.loc, EGG, "prey should be inside the egg")
-	TEST_ASSERT_EQUAL(EGG.name, "Test Egg", "custom egg name")
+	var/obj/item/storage/vore_egg/VORE_EGG = locate(/obj/item/storage/vore_egg) in get_turf(test.pred)
+	TEST_ASSERT_NOTNULL(VORE_EGG, "no vore_egg laid at the pred's feet")
+	TEST_ASSERT_EQUAL(VORE_EGG.occupant, test.prey, "egg occupant")
+	TEST_ASSERT_EQUAL(test.prey.loc, VORE_EGG, "prey should be inside the egg")
+	TEST_ASSERT_EQUAL(VORE_EGG.name, "Test Egg", "custom egg name")
 	TEST_ASSERT(!test.vore_component.has_prey(), "belly should be empty after laying")
-	log_test("egg: gestation 20ds elapsed after 11 belly ticks, prey laid as '[EGG.name]'")
+	log_test("egg: gestation 20ds elapsed after 11 belly ticks, prey laid as '[VORE_EGG.name]'")
 
-	test_screenshot("egg", test.get_flat_icon_for_all_directions(EGG))
+	test_screenshot("egg", test.get_flat_icon_for_all_directions(VORE_EGG))
 
 	// Direct hatch: occupant pops back out onto the ground.
-	EGG.hatch(test.pred)
-	TEST_ASSERT_NULL(EGG.occupant, "occupant should be null after hatch")
-	TEST_ASSERT_NOTEQUAL(test.prey.loc, EGG, "prey should be out of the egg")
+	VORE_EGG.hatch(test.pred)
+	TEST_ASSERT_NULL(VORE_EGG.occupant, "occupant should be null after hatch")
+	TEST_ASSERT_NOTEQUAL(test.prey.loc, VORE_EGG, "prey should be out of the egg")
 	TEST_ASSERT_EQUAL(test.prey.loc, get_turf(test.pred), "prey dropped at the pred's feet")
 	log_test("egg: hatched, prey released")
 
@@ -228,14 +228,14 @@
 	test.mode(DIGEST_MODE_EGG)
 	test.tick_belly(11)
 
-	var/obj/item/storage/vore_egg/EGG = locate(/obj/item/storage/vore_egg) in get_turf(test.pred)
-	TEST_ASSERT_NOTNULL(EGG, "no egg laid")
+	var/obj/item/storage/vore_egg/VORE_EGG = locate(/obj/item/storage/vore_egg) in get_turf(test.pred)
+	TEST_ASSERT_NOTNULL(VORE_EGG, "no egg laid")
 
 	var/obj/item/pen = allocate(/obj/item/pen)
-	EGG.attackby(pen, test.pred)
+	VORE_EGG.attackby(pen, test.pred)
 	sleep(EGG_HATCH_TIME + 2 SECONDS)
-	TEST_ASSERT_NULL(EGG.occupant, "egg should hatch after attackby do_after")
-	TEST_ASSERT_NOTEQUAL(test.prey.loc, EGG, "prey should be free")
+	TEST_ASSERT_NULL(VORE_EGG.occupant, "egg should hatch after attackby do_after")
+	TEST_ASSERT_NOTEQUAL(test.prey.loc, VORE_EGG, "prey should be free")
 	log_test("egg attackby: cracked open with a pen, prey released")
 
 // Struggle transitions: a prey that can't escape (escape_chance 0) rolls the
