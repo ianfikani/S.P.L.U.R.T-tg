@@ -195,20 +195,20 @@
 /obj/vore_belly/proc/lay_egg(mob/living/L)
 	var/mob/living/living_parent = owner.parent
 
-	var/obj/item/storage/vore_egg/EGG = new egg_type(get_turf(living_parent))
-	if(!istype(EGG))
-		qdel(EGG)
+	var/obj/item/storage/vore_egg/VORE_EGG = new egg_type(get_turf(living_parent))
+	if(!istype(VORE_EGG))
+		qdel(VORE_EGG)
 		return
 
-	EGG.egg_name = egg_name
+	VORE_EGG.egg_name = egg_name
 	if(egg_name)
-		EGG.name = egg_name
+		VORE_EGG.name = egg_name
 
 	// Moving the prey out of the belly cleans up their traits in /Exited
-	L.forceMove(EGG)
+	L.forceMove(VORE_EGG)
 
 	// Personalize the description after Entered() sets the base one
-	EGG.desc = initial(EGG.desc) + " You can feel [L] moving inside. It smells faintly of [living_parent]."
+	VORE_EGG.desc = initial(VORE_EGG.desc) + " You can feel [L] moving inside. It smells faintly of [living_parent]."
 
 	to_chat(living_parent, span_notice(get_egg_messages_owner(L)))
 	to_chat(L, span_notice(get_egg_messages_prey(L)))
