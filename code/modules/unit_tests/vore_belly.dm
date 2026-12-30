@@ -87,6 +87,19 @@
 	for(var/i in 1 to ticks)
 		belly.digest_mode?.handle_belly(belly, spt)
 
+/// Deterministic cleanup: drop the prey, qdel the component (which qdels every
+/// belly exactly once through its QDEL_LAZYLIST) and drop our own refs, so no
+/// belly dangles into create_and_destroy's garbage-collection audit.
+/datum/unit_test/vore_base/proc/teardown()
+	if(prey && istype(prey.loc, /obj/vore_belly))
+		prey.forceMove(get_turf(pred))
+	if(vore_component)
+		qdel(vore_component)
+		vore_component = null
+	belly = null
+	pred = null
+	prey = null
+
 /datum/unit_test/vore_base/proc/mode(mode_name)
 	var/datum/digest_mode/DM = GLOB.digest_modes[mode_name]
 	TEST_ASSERT_NOTNULL(DM, "GLOB.digest_modes missing entry '[mode_name]'")
@@ -111,6 +124,7 @@
 	TEST_ASSERT_EQUAL(length(test.belly.contents), 0, "belly should be empty after exit")
 	TEST_ASSERT(!test.vore_component.has_prey(), "has_prey() false after exit")
 	log_test("insert + exit: whisper trait, contents count and has_prey() all tracked correctly")
+	test.teardown()
 
 // Shrink: prey resize down to the belly target, then prove SSvore really
 // drives the mode by watching one live tick do the same thing.
@@ -147,6 +161,7 @@
 	var/live_size = get_size(prey)
 	TEST_ASSERT(live_size < RESIZE_NORMAL && live_size > 0.9, "SSvore should drive shrink ticks, got [live_size] after sleep")
 	log_test("shrink: live SSvore tick moved prey [RESIZE_NORMAL] -> [live_size]")
+	test.teardown()
 
 // Grow: prey resize up from tiny to the belly target.
 /datum/unit_test/vore_grow
@@ -167,6 +182,7 @@
 	var/size = get_size(prey)
 	TEST_ASSERT(size <= 1.5001 && size >= 1.499, "prey should grow to the 1.5 target, got [size]")
 	log_test("grow: prey [RESIZE_TINY] -> [size] over 120 belly ticks (target 1.5)")
+	test.teardown()
 
 // Size Steal: prey shrink toward the target while the owner grows, both
 // bounded by RESIZE_TINY/RESIZE_MACRO.
@@ -187,8 +203,14 @@
 	var/prey_size = get_size(prey)
 	var/pred_size = get_size(pred)
 	TEST_ASSERT(prey_size <= 0.9001 && prey_size >= 0.899, "prey should shrink to 0.9, got [prey_size]")
-	TEST_ASSERT(pred_size >= 1.599 && pred_size <= 1.601, "pred should grow to 1.6, got [pred_size]")
-	log_test("size steal: prey [RESIZE_NORMAL] -> [prey_size], pred -> [pred_size] over 60 belly ticks")
+	// Size steal is coupled (Vorestation bellymodes_datum_vr.dm sizesteal):
+	// the pred gains size only while the prey is still above the target, so
+	// it grows by exactly what the prey lost (~0.1 over the 10 stealing
+	// ticks), not 60 ticks of independent growth. Upper bound carries the
+	// float-dust headroom for one extra step.
+	var/stolen = RESIZE_NORMAL - prey_size
+	TEST_ASSERT(pred_size >= RESIZE_NORMAL + stolen - 0.001 && pred_size <= RESIZE_NORMAL + stolen + 0.021, "pred should have grown by the [stolen] stolen from the prey, got [pred_size]")
+	log_test("size steal: prey [RESIZE_NORMAL] -> [prey_size], pred -> [pred_size] (stole [stolen]) over 60 belly ticks")
 
 	test_screenshot("pred_grown", test.get_flat_icon_for_all_directions(pred))
 
@@ -198,6 +220,7 @@
 	test.tick_belly(200)
 	TEST_ASSERT(get_size(pred) <= RESIZE_MACRO, "pred should cap at RESIZE_MACRO, got [get_size(pred)]")
 	log_test("size steal: pred capped at RESIZE_MACRO ([get_size(pred)])")
+	test.teardown()
 
 // Egg: gestation timer elapses, prey is laid into a vore_egg at the owner's
 // feet, and the egg can be hatched.
@@ -231,6 +254,7 @@
 	TEST_ASSERT_NOTEQUAL(test.prey.loc, VORE_EGG, "prey should be out of the egg")
 	TEST_ASSERT_EQUAL(test.prey.loc, get_turf(test.pred), "prey dropped at the pred's feet")
 	log_test("egg: hatched, prey released")
+	test.teardown()
 
 // Egg hatched via attackby (the in-hand cracking path) with its do_after.
 /datum/unit_test/vore_egg_hatch
@@ -254,6 +278,7 @@
 	TEST_ASSERT_NULL(VORE_EGG.occupant, "egg should hatch after attackby do_after")
 	TEST_ASSERT_NOTEQUAL(test.prey.loc, VORE_EGG, "prey should be free")
 	log_test("egg attackby: cracked open with a pen, prey released")
+	test.teardown()
 
 // Struggle transitions: a prey that can't escape (escape_chance 0) rolls the
 // belly's digest/absorb/transfer chances. Digest variant.
@@ -274,6 +299,7 @@
 	TEST_ASSERT_EQUAL(test.belly.digest_mode, GLOB.digest_modes[VORE_TEST_DIGEST], "belly should shift into Digest")
 	TEST_ASSERT_EQUAL(test.prey.loc, test.belly, "prey should stay inside")
 	log_test("struggle: failed escape rolled digest_chance -> Digest mode")
+	test.teardown()
 
 // Struggle transitions: absorb variant.
 /datum/unit_test/vore_struggle_absorb
@@ -294,6 +320,7 @@
 	TEST_ASSERT(HAS_TRAIT_FROM(test.prey, TRAIT_RESTRAINED, VORE_TEST_SOURCE), "prey should be absorbed (restrained)")
 	TEST_ASSERT(HAS_TRAIT_FROM(test.prey, TRAIT_STASIS, VORE_TEST_SOURCE), "prey should be in stasis")
 	log_test("struggle: failed escape rolled absorb_chance -> Absorb mode + restraint/stasis traits")
+	test.teardown()
 
 // Struggle transitions: transfer variant + audible struggles (public).
 /datum/unit_test/vore_struggle_transfer
@@ -324,6 +351,7 @@
 	TEST_ASSERT_EQUAL(length(test.belly.contents), 0, "first belly empty")
 	TEST_ASSERT(length(listener.heard_messages) > 0, "bystander should hear the struggle (public_struggle)")
 	log_test("struggle: failed escape rolled transfer_chance -> prey moved to belly2; bystander heard [length(listener.heard_messages)] message(s)")
+	test.teardown()
 
 // Audible struggles, private variant: public_struggle off = bystanders hear
 // nothing even standing right next to the pred.
@@ -346,6 +374,7 @@
 	TEST_ASSERT_EQUAL(length(listener.heard_messages), 0, "bystander should NOT hear the struggle (public_struggle off)")
 	TEST_ASSERT_EQUAL(test.belly.digest_mode, GLOB.digest_modes[VORE_TEST_DIGEST], "transition still happened")
 	log_test("struggle: public_struggle off - bystander heard nothing, mode transition unaffected")
+	test.teardown()
 
 // Auto-transfer (part 1 regression): prey slosh into the target belly on the
 // autotransfer_delay timer, driven by live SSvore ticks.
@@ -367,6 +396,7 @@
 	TEST_ASSERT_EQUAL(test.prey.loc, belly2, "prey should auto-transfer after the delay")
 	TEST_ASSERT_EQUAL(length(test.belly.contents), 0, "first belly empty after transfer")
 	log_test("auto-transfer: prey slid into the target belly on the timer")
+	test.teardown()
 
 // Belly examine messages: default + custom message lists through the real
 // carbon examine hook.
@@ -378,6 +408,10 @@
 	test.setup()
 
 	var/mob/living/carbon/human/dummy/consistent/observer = allocate(/mob/living/carbon/human/dummy/consistent)
+	// The carbon examine hook derefs user.mind.can_see_exploitables; a bare
+	// allocated dummy has no mind and would runtime. Same idiom the other
+	// unit-test suites use (bake_a_cake, metabolizing).
+	observer.mind = new /datum/mind(null)
 	observer.forceMove(get_step(test.pred, NORTH))
 
 	// Empty belly: the hook should add no bulge message at all.
@@ -408,6 +442,7 @@
 			break
 	TEST_ASSERT(found, "custom examine message should be used")
 	log_test("examine: bulge message via carbon examine hook, custom messages override glob list")
+	test.teardown()
 
 // Drain (part 1 regression): nutrition moves prey -> pred without damage.
 /datum/unit_test/vore_drain
@@ -420,6 +455,9 @@
 
 	test.prey.nutrition = 600
 	test.pred.nutrition = 300
+	// dummy/consistent is innately godmode and can_adjust_brute_loss()
+	// rejects godmode targets, so the damage below would silently no-op.
+	REMOVE_TRAIT(test.prey, TRAIT_GODMODE, INNATE_TRAIT)
 	test.prey.adjust_brute_loss(20) // drain must not heal or hurt
 	test.mode(VORE_TEST_DRAIN)
 
@@ -429,6 +467,7 @@
 	TEST_ASSERT_EQUAL(test.pred.nutrition, 308, "pred should gain 8 nutrition")
 	TEST_ASSERT_EQUAL(test.prey.get_brute_loss(), 20, "drain deals no damage")
 	log_test("drain: 8 nutrition moved prey->pred in one tick, no damage done")
+	test.teardown()
 
 // Heal (part 1 regression): brute/burn heal at the pred's nutrition cost.
 /datum/unit_test/vore_heal
@@ -441,6 +480,10 @@
 
 	test.prey.nutrition = 600
 	test.pred.nutrition = 600
+	// dummy/consistent is innately godmode: can_adjust_brute_loss() rejects
+	// godmode targets, which would no-op both the damage below AND the
+	// port's (unforced) heal procs. Drop the trait for the regression.
+	REMOVE_TRAIT(test.prey, TRAIT_GODMODE, INNATE_TRAIT)
 	test.prey.adjust_brute_loss(20)
 	test.prey.adjust_fire_loss(10)
 	test.mode(VORE_TEST_HEAL)
@@ -451,5 +494,6 @@
 	TEST_ASSERT_EQUAL(test.prey.get_fire_loss(), 9, "1 burn healed")
 	TEST_ASSERT_EQUAL(test.pred.nutrition, 596, "pred paid 2 nutrition per healed point")
 	log_test("heal: 1 brute + 1 burn healed per tick, pred nutrition paid accordingly")
+	test.teardown()
 
 // SPLURT MODULAR EDIT END
