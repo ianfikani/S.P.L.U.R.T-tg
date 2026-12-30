@@ -230,15 +230,17 @@
 		return TRUE
 
 	// Then digestion
+	// DIGEST_MODE_DIGEST/ABSORB live in modular_zubbers' _defines.dm, which
+	// Juke compiles after this map, so use the literal values here.
 	if(prob(digest_chance))
-		digest_mode = GLOB.digest_modes[DIGEST_MODE_DIGEST]
+		digest_mode = GLOB.digest_modes["Digest"]
 		to_chat(living_parent, span_warning(get_mode_shift_messages_owner(prey)))
 		to_chat(prey, span_warning(get_mode_shift_messages_prey(prey)))
 		return TRUE
 
 	// Finally absorption
 	if(prob(absorb_chance))
-		digest_mode = GLOB.digest_modes[DIGEST_MODE_ABSORB]
+		digest_mode = GLOB.digest_modes["Absorb"]
 		to_chat(living_parent, span_warning(get_mode_shift_messages_owner(prey)))
 		to_chat(prey, span_warning(get_mode_shift_messages_prey(prey)))
 		absorb(prey)
