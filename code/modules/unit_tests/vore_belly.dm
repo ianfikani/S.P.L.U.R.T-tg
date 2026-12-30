@@ -7,6 +7,23 @@
 // Designed for the CI integration-test harness (DreamDaemon + runtimestation,
 // CIBUILDING + VORE_DEBUG): everything runs clientless off dummy mobs in the
 // unit test room. Screenshots land in data/screenshots_new/ under CIBUILDING.
+//
+// Juke Build compiles maps in alphabetical order, so this map
+// (code/modules/unit_tests/) is compiled BEFORE the modular vore trees —
+// the #defines in modular_{zzplurt,zubbers}/code/datums/components/vore/
+// _defines.dm are not visible here yet. Mirror the ones this suite needs
+// under a VORE_TEST_ prefix; values must match the ported definitions.
+
+#define VORE_TEST_DIGEST "Digest"
+#define VORE_TEST_ABSORB "Absorb"
+#define VORE_TEST_DRAIN "Drain"
+#define VORE_TEST_HEAL "Heal"
+#define VORE_TEST_SHRINK "Shrink"
+#define VORE_TEST_GROW "Grow"
+#define VORE_TEST_SIZE_STEAL "Size Steal"
+#define VORE_TEST_EGG "Egg"
+#define VORE_TEST_SOURCE "vore"
+#define VORE_TEST_EGG_HATCH_TIME (5 *10)
 
 /// A clientless listener that records everything shown to it via show_message(),
 /// so audible-struggle behaviour can be asserted headlessly.
@@ -78,7 +95,6 @@
 
 // Baseline: insert + exit bookkeeping (traits, fullscreen, timer cleanup).
 /datum/unit_test/vore_insert
-	set name = "Vore Insert/Exit"
 
 /datum/unit_test/vore_insert/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -90,7 +106,7 @@
 	test.prey.forceMove(T)
 	TEST_ASSERT_NOTEQUAL(test.prey.loc, test.belly, "prey should be out of the belly")
 	TEST_ASSERT(!HAS_TRAIT(test.prey, TRAIT_FORCE_WHISPER), "TRAIT_FORCE_WHISPER should be removed on exit")
-	TEST_ASSERT(!HAS_TRAIT_FROM(test.prey, TRAIT_RESTRAINED, TRAIT_SOURCE_VORE), "no leftover restraint")
+	TEST_ASSERT(!HAS_TRAIT_FROM(test.prey, TRAIT_RESTRAINED, VORE_TEST_SOURCE), "no leftover restraint")
 	TEST_ASSERT_EQUAL(length(test.belly.contents), 0, "belly should be empty after exit")
 	TEST_ASSERT(!test.vore_component.has_prey(), "has_prey() false after exit")
 	log_test("insert + exit: whisper trait, contents count and has_prey() all tracked correctly")
@@ -98,7 +114,6 @@
 // Shrink: prey resize down to the belly target, then prove SSvore really
 // drives the mode by watching one live tick do the same thing.
 /datum/unit_test/vore_shrink
-	set name = "Vore Shrink Mode"
 
 /datum/unit_test/vore_shrink/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -108,7 +123,7 @@
 	var/mob/living/prey = test.prey
 	TEST_ASSERT_EQUAL(get_size(prey), RESIZE_NORMAL, "prey starts at normal size")
 	test.belly.shrink_grow_size = 0.6
-	test.mode(DIGEST_MODE_SHRINK)
+	test.mode(VORE_TEST_SHRINK)
 
 	// 1.0 -> 0.6 at 0.01/tick = 40 ticks; run 60 for margin (clamped at target).
 	test.tick_belly(60)
@@ -133,7 +148,6 @@
 
 // Grow: prey resize up from tiny to the belly target.
 /datum/unit_test/vore_grow
-	set name = "Vore Grow Mode"
 
 /datum/unit_test/vore_grow/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -144,7 +158,7 @@
 	prey.update_size(RESIZE_TINY, get_size(prey))
 	TEST_ASSERT_EQUAL(get_size(prey), RESIZE_TINY, "prey set to tiny")
 	test.belly.shrink_grow_size = 1.5
-	test.mode(DIGEST_MODE_GROW)
+	test.mode(VORE_TEST_GROW)
 
 	test.tick_belly(120)
 	var/size = get_size(prey)
@@ -154,7 +168,6 @@
 // Size Steal: prey shrink toward the target while the owner grows, both
 // bounded by RESIZE_TINY/RESIZE_MACRO.
 /datum/unit_test/vore_sizesteal
-	set name = "Vore Size Steal Mode"
 
 /datum/unit_test/vore_sizesteal/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -164,7 +177,7 @@
 	var/mob/living/prey = test.prey
 	var/mob/living/pred = test.pred
 	test.belly.shrink_grow_size = 0.9
-	test.mode(DIGEST_MODE_SIZE_STEAL)
+	test.mode(VORE_TEST_SIZE_STEAL)
 
 	test.tick_belly(60)
 	var/prey_size = get_size(prey)
@@ -185,7 +198,6 @@
 // Egg: gestation timer elapses, prey is laid into a vore_egg at the owner's
 // feet, and the egg can be hatched.
 /datum/unit_test/vore_egg
-	set name = "Vore Egg Mode"
 
 /datum/unit_test/vore_egg/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -194,7 +206,7 @@
 
 	test.belly.egg_gestation = 20 // 10 belly ticks at spt=2
 	test.belly.egg_name = "Test Egg"
-	test.mode(DIGEST_MODE_EGG)
+	test.mode(VORE_TEST_EGG)
 
 	test.tick_belly(11)
 
@@ -217,7 +229,6 @@
 
 // Egg hatched via attackby (the in-hand cracking path) with its do_after.
 /datum/unit_test/vore_egg_hatch
-	set name = "Vore Egg Attackby Hatch"
 
 /datum/unit_test/vore_egg_hatch/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -225,7 +236,7 @@
 	test.insert_prey()
 
 	test.belly.egg_gestation = 20
-	test.mode(DIGEST_MODE_EGG)
+	test.mode(VORE_TEST_EGG)
 	test.tick_belly(11)
 
 	var/obj/item/storage/vore_egg/VORE_EGG = locate(/obj/item/storage/vore_egg) in get_turf(test.pred)
@@ -233,7 +244,7 @@
 
 	var/obj/item/pen = allocate(/obj/item/pen)
 	VORE_EGG.attackby(pen, test.pred)
-	sleep(EGG_HATCH_TIME + 2 SECONDS)
+	sleep(VORE_TEST_EGG_HATCH_TIME + 2 SECONDS)
 	TEST_ASSERT_NULL(VORE_EGG.occupant, "egg should hatch after attackby do_after")
 	TEST_ASSERT_NOTEQUAL(test.prey.loc, VORE_EGG, "prey should be free")
 	log_test("egg attackby: cracked open with a pen, prey released")
@@ -241,7 +252,6 @@
 // Struggle transitions: a prey that can't escape (escape_chance 0) rolls the
 // belly's digest/absorb/transfer chances. Digest variant.
 /datum/unit_test/vore_struggle_digest
-	set name = "Vore Struggle -> Digest"
 
 /datum/unit_test/vore_struggle_digest/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -254,13 +264,12 @@
 	test.belly.transfer_chance = 0
 
 	test.belly.container_resist_act(test.prey)
-	TEST_ASSERT_EQUAL(test.belly.digest_mode, GLOB.digest_modes[DIGEST_MODE_DIGEST], "belly should shift into Digest")
+	TEST_ASSERT_EQUAL(test.belly.digest_mode, GLOB.digest_modes[VORE_TEST_DIGEST], "belly should shift into Digest")
 	TEST_ASSERT_EQUAL(test.prey.loc, test.belly, "prey should stay inside")
 	log_test("struggle: failed escape rolled digest_chance -> Digest mode")
 
 // Struggle transitions: absorb variant.
 /datum/unit_test/vore_struggle_absorb
-	set name = "Vore Struggle -> Absorb"
 
 /datum/unit_test/vore_struggle_absorb/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -273,14 +282,13 @@
 	test.belly.transfer_chance = 0
 
 	test.belly.container_resist_act(test.prey)
-	TEST_ASSERT_EQUAL(test.belly.digest_mode, GLOB.digest_modes[DIGEST_MODE_ABSORB], "belly should shift into Absorb")
-	TEST_ASSERT(HAS_TRAIT_FROM(test.prey, TRAIT_RESTRAINED, TRAIT_SOURCE_VORE), "prey should be absorbed (restrained)")
-	TEST_ASSERT(HAS_TRAIT_FROM(test.prey, TRAIT_STASIS, TRAIT_SOURCE_VORE), "prey should be in stasis")
+	TEST_ASSERT_EQUAL(test.belly.digest_mode, GLOB.digest_modes[VORE_TEST_ABSORB], "belly should shift into Absorb")
+	TEST_ASSERT(HAS_TRAIT_FROM(test.prey, TRAIT_RESTRAINED, VORE_TEST_SOURCE), "prey should be absorbed (restrained)")
+	TEST_ASSERT(HAS_TRAIT_FROM(test.prey, TRAIT_STASIS, VORE_TEST_SOURCE), "prey should be in stasis")
 	log_test("struggle: failed escape rolled absorb_chance -> Absorb mode + restraint/stasis traits")
 
 // Struggle transitions: transfer variant + audible struggles (public).
 /datum/unit_test/vore_struggle_transfer
-	set name = "Vore Struggle -> Transfer"
 
 /datum/unit_test/vore_struggle_transfer/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -311,7 +319,6 @@
 // Audible struggles, private variant: public_struggle off = bystanders hear
 // nothing even standing right next to the pred.
 /datum/unit_test/vore_struggle_private
-	set name = "Vore Struggle (Private)"
 
 /datum/unit_test/vore_struggle_private/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -327,13 +334,12 @@
 
 	test.belly.container_resist_act(test.prey)
 	TEST_ASSERT_EQUAL(length(listener.heard_messages), 0, "bystander should NOT hear the struggle (public_struggle off)")
-	TEST_ASSERT_EQUAL(test.belly.digest_mode, GLOB.digest_modes[DIGEST_MODE_DIGEST], "transition still happened")
+	TEST_ASSERT_EQUAL(test.belly.digest_mode, GLOB.digest_modes[VORE_TEST_DIGEST], "transition still happened")
 	log_test("struggle: public_struggle off - bystander heard nothing, mode transition unaffected")
 
 // Auto-transfer (part 1 regression): prey slosh into the target belly on the
 // autotransfer_delay timer, driven by live SSvore ticks.
 /datum/unit_test/vore_autotransfer
-	set name = "Vore Auto-Transfer"
 
 /datum/unit_test/vore_autotransfer/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -354,7 +360,6 @@
 // Belly examine messages: default + custom message lists through the real
 // carbon examine hook.
 /datum/unit_test/vore_examine
-	set name = "Vore Belly Examine"
 
 /datum/unit_test/vore_examine/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -394,7 +399,6 @@
 
 // Drain (part 1 regression): nutrition moves prey -> pred without damage.
 /datum/unit_test/vore_drain
-	set name = "Vore Drain Mode"
 
 /datum/unit_test/vore_drain/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -403,8 +407,8 @@
 
 	test.prey.nutrition = 600
 	test.pred.nutrition = 300
-	test.prey.adjustBruteLoss(20) // drain must not heal or hurt
-	test.mode(DIGEST_MODE_DRAIN)
+	test.prey.adjust_brute_loss(20) // drain must not heal or hurt
+	test.mode(VORE_TEST_DRAIN)
 
 	test.tick_belly(1)
 	// NUTRITION_PER_DAMAGE(2) * 2 * spt(2) = 8 per tick
@@ -415,7 +419,6 @@
 
 // Heal (part 1 regression): brute/burn heal at the pred's nutrition cost.
 /datum/unit_test/vore_heal
-	set name = "Vore Heal Mode"
 
 /datum/unit_test/vore_heal/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -424,9 +427,9 @@
 
 	test.prey.nutrition = 600
 	test.pred.nutrition = 600
-	test.prey.adjustBruteLoss(20)
-	test.prey.adjustFireLoss(10)
-	test.mode(DIGEST_MODE_HEAL)
+	test.prey.adjust_brute_loss(20)
+	test.prey.adjust_fire_loss(10)
+	test.mode(VORE_TEST_HEAL)
 
 	test.tick_belly(1)
 	// heal 0.5 * spt(2) = 1 brute + 1 burn; pred pays 2 nutrition per point healed
