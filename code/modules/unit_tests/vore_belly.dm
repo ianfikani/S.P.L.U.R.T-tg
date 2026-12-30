@@ -95,6 +95,7 @@
 
 // Baseline: insert + exit bookkeeping (traits, fullscreen, timer cleanup).
 /datum/unit_test/vore_insert
+	parent_type = /datum/unit_test/vore_base
 
 /datum/unit_test/vore_insert/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -114,6 +115,7 @@
 // Shrink: prey resize down to the belly target, then prove SSvore really
 // drives the mode by watching one live tick do the same thing.
 /datum/unit_test/vore_shrink
+	parent_type = /datum/unit_test/vore_base
 
 /datum/unit_test/vore_shrink/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -148,6 +150,7 @@
 
 // Grow: prey resize up from tiny to the belly target.
 /datum/unit_test/vore_grow
+	parent_type = /datum/unit_test/vore_base
 
 /datum/unit_test/vore_grow/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -168,6 +171,7 @@
 // Size Steal: prey shrink toward the target while the owner grows, both
 // bounded by RESIZE_TINY/RESIZE_MACRO.
 /datum/unit_test/vore_sizesteal
+	parent_type = /datum/unit_test/vore_base
 
 /datum/unit_test/vore_sizesteal/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -198,6 +202,7 @@
 // Egg: gestation timer elapses, prey is laid into a vore_egg at the owner's
 // feet, and the egg can be hatched.
 /datum/unit_test/vore_egg
+	parent_type = /datum/unit_test/vore_base
 
 /datum/unit_test/vore_egg/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -229,6 +234,7 @@
 
 // Egg hatched via attackby (the in-hand cracking path) with its do_after.
 /datum/unit_test/vore_egg_hatch
+	parent_type = /datum/unit_test/vore_base
 
 /datum/unit_test/vore_egg_hatch/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -252,6 +258,7 @@
 // Struggle transitions: a prey that can't escape (escape_chance 0) rolls the
 // belly's digest/absorb/transfer chances. Digest variant.
 /datum/unit_test/vore_struggle_digest
+	parent_type = /datum/unit_test/vore_base
 
 /datum/unit_test/vore_struggle_digest/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -270,6 +277,7 @@
 
 // Struggle transitions: absorb variant.
 /datum/unit_test/vore_struggle_absorb
+	parent_type = /datum/unit_test/vore_base
 
 /datum/unit_test/vore_struggle_absorb/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -289,6 +297,7 @@
 
 // Struggle transitions: transfer variant + audible struggles (public).
 /datum/unit_test/vore_struggle_transfer
+	parent_type = /datum/unit_test/vore_base
 
 /datum/unit_test/vore_struggle_transfer/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -319,6 +328,7 @@
 // Audible struggles, private variant: public_struggle off = bystanders hear
 // nothing even standing right next to the pred.
 /datum/unit_test/vore_struggle_private
+	parent_type = /datum/unit_test/vore_base
 
 /datum/unit_test/vore_struggle_private/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -340,6 +350,7 @@
 // Auto-transfer (part 1 regression): prey slosh into the target belly on the
 // autotransfer_delay timer, driven by live SSvore ticks.
 /datum/unit_test/vore_autotransfer
+	parent_type = /datum/unit_test/vore_base
 
 /datum/unit_test/vore_autotransfer/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -360,6 +371,7 @@
 // Belly examine messages: default + custom message lists through the real
 // carbon examine hook.
 /datum/unit_test/vore_examine
+	parent_type = /datum/unit_test/vore_base
 
 /datum/unit_test/vore_examine/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -399,6 +411,7 @@
 
 // Drain (part 1 regression): nutrition moves prey -> pred without damage.
 /datum/unit_test/vore_drain
+	parent_type = /datum/unit_test/vore_base
 
 /datum/unit_test/vore_drain/Run()
 	var/datum/unit_test/vore_base/test = src
@@ -419,6 +432,7 @@
 
 // Heal (part 1 regression): brute/burn heal at the pred's nutrition cost.
 /datum/unit_test/vore_heal
+	parent_type = /datum/unit_test/vore_base
 
 /datum/unit_test/vore_heal/Run()
 	var/datum/unit_test/vore_base/test = src

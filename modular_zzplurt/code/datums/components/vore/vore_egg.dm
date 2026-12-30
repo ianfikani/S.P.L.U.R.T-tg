@@ -11,6 +11,10 @@
 	icon = 'icons/obj/food/egg.dmi'
 	icon_state = "egg"
 	inhand_icon_state = "egg"
+	// The "egg" inhand sprite lives in the food inhand files, not the default
+	// items_lefthand/items_righthand files (same as other food items).
+	lefthand_file = 'icons/mob/inhands/items/food_lefthand.dmi'
+	righthand_file = 'icons/mob/inhands/items/food_righthand.dmi'
 	w_class = WEIGHT_CLASS_SMALL
 	/// The mob being gestated inside this egg
 	var/mob/living/occupant
